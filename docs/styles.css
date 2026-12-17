@@ -1,0 +1,13 @@
+/* Readable margins and visual rhythm for the LST-inspired lesson. */
+.quarto-title-block .subtitle {
+  max-width: 46rem;
+}
+
+.callout {
+  margin-top: 1.25rem;
+  margin-bottom: 1.25rem;
+}
+
+table {
+  font-variant-numeric: tabular-nums;
+}

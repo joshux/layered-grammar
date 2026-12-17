@@ -1,0 +1,358 @@
+---
+title: "A Layered Grammar of Graphics"
+---
+
+## A picture is a sentence {#sec-intro}
+
+```{r include=FALSE}
+library(ggplot2)
+library(scales)
+```
+
+The statistical thinker looks for patterns in data. A data frame is useful for recording observations, but a table is not always the easiest way to see a relationship. A graphic translates data into positions, colors, shapes, and other visual properties. Hadley Wickham's paper, [*A Layered Grammar of Graphics*](https://vita.had.co.nz/papers/layered-grammar.pdf), gives us a way to describe that translation.
+
+The paper builds on Leland Wilkinson's *The Grammar of Graphics*. Its central proposal is to describe a graph by its **parts**, rather than treating names such as *scatterplot* or *histogram* as indivisible recipes. In ggplot2, data and mappings are combined with layers; scales, coordinates, and facets complete the specification. Familiar plots are useful combinations of these pieces.
+
+This tutorial follows the paper's argument, using current ggplot2 syntax where the original code has changed. Read the explanation, run or edit the interactive cells, and then try the learning checks and activities. The grammar helps us construct and reason about graphics; it does not, by itself, tell us whether a graphic is useful or honest.
+
+### A map of the tutorial
+
+1. **From data to a graphic.** We build the paper's tiny example step by step.
+2. **Layers.** We separate data and mappings, statistics, geoms, and position adjustments.
+3. **Scales, facets, and coordinates.** We see how values become visual marks and how panels are formed.
+4. **Defaults and transformations.** We unpack ggplot2 shorthand and investigate histograms and polar coordinates.
+5. **The grammar's reach and limits.** We build a compound graphic and consider what makes a graphic effective.
+
+### How to use the code
+
+The editable code cells run R in your browser. They use ggplot2's `diamonds` and `mpg` datasets. A cell that starts with `ggplot()` is a complete plot specification: try changing a variable, geom, or scale and run it again. Figures labelled as examples are rendered with R when this book is built.
+
+::: {.callout-note}
+### A note on versions
+
+The paper appeared in 2010, when ggplot2 was young. For example, the paper writes computed histogram variables as `..count..`; current ggplot2 uses `after_stat(count)`. The ideas remain the same, but code examples here use contemporary spellings. Functions such as `qplot()` are discussed only as part of the paper's history.
+:::
+
+## 1. From data to a graphic {#sec-from-data}
+
+### Begin with a data frame
+
+Wickham begins with four observations and four variables. The table below reproduces the paper's example. We will plot **A versus C**, and use **D** to choose point shape.
+
+| A | B | C | D |
+|---:|---:|---:|:---|
+| 2 | 3 | 4 | a |
+| 1 | 2 | 1 | a |
+| 4 | 5 | 15 | b |
+| 9 | 10 | 80 | b |
+
+Each row is one observation. A **mapping** says which data variable controls which perceptible property. Here `A` controls horizontal position, `C` controls vertical position, and `D` controls shape. In ggplot2, `aes()` records these mappings:
+
+```{webr-r}
+tiny <- data.frame(
+  A = c(2, 1, 4, 9),
+  B = c(3, 2, 5, 10),
+  C = c(4, 1, 15, 80),
+  D = c("a", "a", "b", "b")
+)
+
+ggplot(tiny, aes(x = A, y = C, shape = D)) +
+  geom_point(size = 3) +
+  scale_shape_manual(values = c(a = 16, b = 15))
+```
+
+The `geom_point()` layer draws one point per row. The default scales translate the numeric values of A and C to positions and the categories of D to shapes. The axis ticks and shape legend are **guides**: they help a reader recover the data values represented by the marks.
+
+### From data units to aesthetic units
+
+The paper makes the translation explicit. For its example, the horizontal scale maps the range of A, from 1 to 9, onto a display range from 0 to 200. The vertical scale maps C, from 1 to 80, onto 0 to 300. The mapped coordinates are therefore approximately:
+
+| A | C | x position | y position | Shape for D |
+|---:|---:|---:|---:|:---|
+| 2 | 4 | 25 | 11 | circle |
+| 1 | 1 | 0 | 0 | circle |
+| 4 | 15 | 75 | 53 | square |
+| 9 | 80 | 200 | 300 | square |
+
+The numbers 25, 11, and so on are not new measurements. They are display coordinates produced by scales. A plot is not the data frame itself: it is a visual representation made by applying rules to the data.
+
+### Why call it a grammar?
+
+A grammar is a system for combining elements into meaningful expressions. English has words and rules for combining them into sentences; the grammar of graphics has data, mappings, and graphical components that combine into a plot specification. A grammatical sentence can still be untrue or nonsensical. Likewise, a plot can be validly specified and still be misleading, uninformative, or aesthetically poor.
+
+This distinction is important. The grammar gives us a **construction kit and a vocabulary**. Statistical judgment is still needed to choose a useful representation and interpret what it shows.
+
+::: {.callout-tip title="Learning check" collapse="true"}
+In the tiny example, which variable determines the horizontal position? Which variable determines shape? Does the value of B appear in the plot?
+
+**Answer:** A determines horizontal position, D determines shape, and B does not appear. A variable can be present in the source data without being used by a particular graphic.
+:::
+
+::: {#exr-1}
+For the tiny data frame, change the plot so that B controls point colour instead of D controlling shape. Then add D back using `facet_wrap(~ D)`. Before running the code, predict what each panel will contain.
+
+::: {.callout-note collapse="true"}
+**One possible answer:** map `colour = B` in `aes()` and add `facet_wrap(~ D)`. Each panel contains the observations for one value of D, with colour representing B.
+:::
+:::
+
+## 2. Layers: four parts working together {#sec-layers}
+
+The layered grammar defines a layer with four parts: **data and aesthetic mapping**, a **statistical transformation**, a **geometric object**, and a **position adjustment**. A plot can contain several layers. For example, a point layer can show observations while a second layer shows a smooth trend.
+
+### Data and mapping
+
+The data give the plot its concrete observations. The mapping tells the plot which variables to show and how. In this plot, each row of `mpg` becomes a point; engine displacement maps to x, highway miles per gallon maps to y, and vehicle class maps to colour:
+
+```{webr-r}
+ggplot(mpg, aes(x = displ, y = hwy, colour = class)) +
+  geom_point()
+```
+
+Mappings inside `aes()` are data-dependent: `colour = class` assigns a colour according to each row's class. By contrast, `colour = "steelblue"` outside `aes()` is a fixed styling choice applied to every point. Confusing these two uses is a common source of errors.
+
+### Statistics create or summarize variables
+
+A **stat** transforms the layer's data, often by summarizing it. The identity stat leaves observations as they are. Other stats bin values, estimate densities, compute boxplot summaries, or fit smooth curves. A stat can add variables that did not occur in the original data; the plot can map those computed variables to aesthetics.
+
+For example, a histogram begins with one quantitative value per row. The binning stat groups nearby values and calculates a count for each bin. A bar geom then displays those counts. This is why histogram bars represent more than the raw positions of individual rows.
+
+### Geometric objects draw the marks
+
+A **geom** determines the kind of graphical mark. Points, lines, paths, bars, polygons, and text are different geoms. The same data and mappings can be displayed with different geoms, although each geom requires suitable variables. A point geom needs positions; a bar geom needs a baseline and height.
+
+The pairing of stat and geom gives many familiar plot types. `geom_point()` uses the identity stat by default. `geom_histogram()` pairs a binning stat with bars. Many plots have defaults that make a concise command possible, but the underlying parts remain separable.
+
+### Position adjustment deals with collisions
+
+When marks would overlap, a **position adjustment** can move or arrange them. Jitter adds a small random displacement; stacking accumulates bars; dodging places bars side by side. Position adjustments alter the display arrangement, so interpret them in the context of the geom and question. Jitter should be small enough that it does not suggest false precision.
+
+```{webr-r}
+ggplot(mpg, aes(x = class, y = hwy)) +
+  geom_point(position = position_jitter(width = 0.12, height = 0, seed = 42))
+```
+
+### Add a second layer
+
+The `+` operator adds components to a plot specification. Here points show individual vehicles and a smooth curve summarizes the conditional pattern in highway mileage across displacement:
+
+```{webr-r}
+ggplot(mpg, aes(x = displ, y = hwy)) +
+  geom_point(alpha = 0.45) +
+  geom_smooth(method = "loess", se = FALSE)
+```
+
+The smooth layer uses its own statistical transformation. The point layer uses the identity transformation. Both layers inherit the plot's data and mappings unless they are given different ones. Each layer is an independent view of the data, combined in one graphic.
+
+::: {.callout-tip title="Learning check" collapse="true"}
+In the plot above, which layer displays raw observations? Which layer computes a summary? If `geom_smooth()` is removed, do the data or mappings change?
+
+**Answer:** `geom_point()` displays the observations; `geom_smooth()` computes and displays a summary. Removing the smooth changes the plot's layers, not the source data or the point layer's mappings.
+:::
+
+::: {.callout-note title="Enrichment topic: A useful property of statistics" collapse="true"}
+
+Wickham describes useful statistical transformations as location-scale invariant: translating or rescaling the input should translate or rescale the result in a corresponding way. This property matters because graphics routinely shift and scale values for display. The paper discusses exceptions and limitations, especially when a statistical operation is used with a non-Cartesian coordinate system.
+:::
+
+## 3. Scales, facets, and coordinates {#sec-scales-facets}
+
+The remaining components govern how mapped values become marks, how multiple panels are arranged, and how positions are laid out.
+
+### Scales and guides
+
+A **scale** translates data values into aesthetic values. There is a scale for each mapped aesthetic: x position, y position, colour, shape, size, and so on. A continuous variable can map to a gradient; a categorical variable can map to a set of distinct colours. Scales are shared across layers so that the same value has the same visual meaning throughout a plot.
+
+Scales also create **guides**. Position scales usually produce axes; non-position scales often produce legends. A guide is the reader's key for interpreting the visual encoding. A scale can be customized without changing the layer's data or geom.
+
+```{webr-r}
+ggplot(mpg, aes(displ, hwy, colour = class)) +
+  geom_point() +
+  scale_colour_brewer(palette = "Dark2") +
+  labs(x = "Engine displacement (litres)",
+       y = "Highway fuel economy (mpg)",
+       colour = "Vehicle class")
+```
+
+The mapping is unchanged; only the colour scale and labels differ. One variable can also be mapped redundantly to multiple aesthetics, such as both colour and shape, which can help a plot remain interpretable when printed without colour.
+
+### Faceting makes small multiples
+
+**Faceting** splits a data frame into subsets and displays a panel for each subset. It is a way to compare patterns across levels without crowding all groups into one panel.
+
+```{webr-r}
+ggplot(mpg, aes(displ, hwy)) +
+  geom_point() +
+  facet_wrap(~ class)
+```
+
+By default, facets use common scales, so positions are comparable across panels. Free scales can make within-panel patterns easier to see but weaken direct comparisons between panels. Faceting is not itself a layer: it defines how the whole plot is partitioned.
+
+### Coordinate systems
+
+A **coordinate system** maps positions onto the plotting plane. Cartesian coordinates are the usual x-y system. Polar coordinates represent position by angle and radius, and map projections are used for geographic data. Coordinate systems affect all position aesthetics together and can alter the shape of a geom.
+
+In the paper's discussion of transformations, scale transformations are applied before statistical transformations, while coordinate transformations occur later. Thus a smooth fitted after a log scale is computed using transformed values; a coordinate transformation changes the displayed geometry after the statistic has been computed.
+
+### Three stages of scale processing
+
+The paper makes scale handling more precise by distinguishing **transforming**, **training**, and **mapping**:
+
+1. A scale transformation (such as logarithms) acts on values before the statistical transformation.
+2. The scale is trained on the data produced by the layers, combining information across layers and facets.
+3. The scale maps values to visual properties such as positions or colours and supplies a guide.
+
+Faceting creates subsets of the data, but common scales are trained across those subsets by default. This is what allows a y-position in one panel to be compared with the same y-position in another.
+
+::: {.callout-tip title="Learning check" collapse="true"}
+Suppose `species` is mapped to colour and `island` is mapped to facets. Which one gets a legend? Which one determines the panels?
+
+**Answer:** `species` gets a colour scale and usually a legend; `island` determines the panels. These are distinct components of the plot specification.
+:::
+
+## 4. Defaults, histograms, and transformations {#sec-defaults}
+
+### Defaults make the grammar usable
+
+The full grammar can describe a plot in great detail, but repeating every setting would make exploratory work slow. ggplot2 supplies defaults. A geom has a default stat, a stat has a default geom, layers can inherit plot-level data and mappings, and Cartesian coordinates and suitable scales are added when needed.
+
+For example, this concise code:
+
+```{webr-r}
+ggplot(diamonds, aes(carat, price)) +
+  geom_point()
+```
+
+means: use the `diamonds` data; map `carat` to x and `price` to y; use the point geom with its default identity stat; use continuous position scales and Cartesian coordinates. The grammar is still present even when defaults hide some of its pieces.
+
+The paper also discusses `qplot()` as a quick plotting shortcut. It assumed shared data and mappings across layers and reduced typing, but made layer-specific choices less explicit. In current ggplot2 workflows, `ggplot()` plus geoms is clearer and `qplot()` is deprecated.
+
+### A histogram is a stat plus a geom
+
+A histogram is not an indivisible chart type. The binning stat divides a continuous variable into intervals and calculates a value for each interval; a bar geom draws the result. The vertical axis is not a column that existed in the original data. It is created by the stat.
+
+```{webr-r}
+ggplot(diamonds, aes(x = price)) +
+  geom_histogram(binwidth = 500)
+```
+
+The bin width matters. It changes the visible shape of the distribution, so inspect more than one plausible choice rather than treating the default as a scientific fact. Current syntax can map a computed value with `after_stat()`:
+
+```{webr-r}
+ggplot(diamonds, aes(x = price)) +
+  geom_histogram(aes(y = after_stat(density)), binwidth = 500)
+```
+
+Here bar height represents estimated density rather than raw count. The same binning stat can be paired with other geoms, such as a frequency polygon. Separating the stat from the geom reveals why a histogram belongs to a larger family of possible displays.
+
+### Polar coordinates connect chart forms
+
+Wickham shows how a pie chart can be understood as a bar chart drawn in polar coordinates. Start with counts of categories, stack bars, and map the vertical direction to angle:
+
+```{webr-r}
+ggplot(diamonds, aes(x = "", fill = clarity)) +
+  geom_bar(width = 1) +
+  coord_polar(theta = "y") +
+  theme_void()
+```
+
+Changing which position is mapped to angle produces a different radial display. Similarly, a bar chart in polar coordinates yields a Coxcomb chart. The grammar explains how these familiar named forms are related, but a shared construction does not mean they are equally easy to read: people generally compare lengths more reliably than angles or areas.
+
+### Transformations can happen at different points
+
+The paper distinguishes three operations that can look similar but have different consequences:
+
+1. **Transform the data first.** For instance, create `log(price)` in a data-wrangling step. Statistics then use the transformed data.
+2. **Transform a scale.** `scale_x_log10()` transforms values before the stat and labels the axis in the original units. This is often convenient for log-scale analysis.
+3. **Transform coordinates.** A coordinate transformation is applied after statistical calculations and changes the displayed positions and shapes.
+
+When interpreting a smoothed curve, ask which values were used to fit it. A line fitted to raw values and then warped by a coordinate transformation is not generally the same as a line fitted on log-transformed values. The stage of transformation is part of the plot's statistical meaning, not merely decoration.
+
+::: {.callout-tip title="Learning check" collapse="true"}
+In a histogram, does the source data contain one row per bar? What does `after_stat(count)` refer to?
+
+**Answer:** No. The source data has one row per observation. Binning creates one summary row per bin, and `after_stat(count)` refers to the count computed for that bin.
+:::
+
+::: {#exr-4}
+Make two histograms of `diamonds$price` using `binwidth = 250` and `binwidth = 1000`. Describe one feature that becomes more visible in each. Then replace `after_stat(density)` with `after_stat(count)` and explain why the vertical scales differ.
+
+::: {.callout-note collapse="true"}
+**Discussion:** Narrow bins can reveal local irregularities but make the shape noisier. Wider bins smooth away small features. Counts depend on bin width and sample size; density rescales so that the total area is approximately one.
+:::
+:::
+
+## 5. Building up a graphic, and judging it {#sec-practice}
+
+### Layers help construct compound graphics
+
+The grammar is useful when a picture needs multiple kinds of data. Wickham illustrates this with Charles Minard's famous map of Napoleon's 1812 Russian campaign. The troop paths encode longitude and latitude as position, direction as colour, and the number of surviving troops as line width. City names are a second layer with their own data and mapping. A third stage adjusts scales and labels.
+
+The small CSV files below contain the troop and city coordinates distributed in the R package **HistData** (`Minard.troops` and `Minard.cities`). They are included here so this figure can be rendered without installing HistData.
+
+```{r}
+#| label: fig-minard
+#| fig-cap: "A layered reconstruction of Minard's troop-path graphic. Position shows longitude and latitude; line width represents survivors; colour distinguishes advance and retreat; selected city locations are labelled."
+#| fig-width: 10
+#| fig-height: 3.5
+troops <- read.csv("data/minard-troops.csv")
+cities <- read.csv("data/minard-cities.csv")
+city_labels <- cities[cities$city %in% c("Wilna", "Minsk", "Smolensk", "Tarantino", "Moscou"), ]
+
+ggplot(troops, aes(x = long, y = lat)) +
+  geom_path(aes(linewidth = survivors, colour = direction, group = group)) +
+  geom_text(data = city_labels, aes(x = long, y = lat, label = city), inherit.aes = FALSE,
+            size = 2.8, nudge_y = 0.12) +
+  scale_linewidth(range = c(0.4, 3.5),
+                  breaks = c(50000, 150000, 300000),
+                  labels = scales::label_comma()) +
+  scale_colour_manual(values = c(A = "#a94442", R = "#555555"),
+                      labels = c(A = "Advance", R = "Retreat")) +
+  labs(x = "Longitude", y = "Latitude", colour = "Direction",
+       linewidth = "Survivors") +
+  coord_quickmap() +
+  theme_minimal()
+```
+
+The layers do different jobs but share a coordinate system. The city labels have their own data and mapping; `inherit.aes = FALSE` prevents them from inheriting the troop-path mapping. This is a practical example of why a plot can have a default dataset and mapping while individual layers override them.
+
+::: {.callout-note}
+### The grammar is embedded in R
+
+The paper emphasizes that ggplot2 is a grammar embedded in a programming language. Data frames, data wrangling, and ordinary R functions remain available, so the plotting grammar does not need to reimplement every operation from Wilkinson's grammar. A named object can hold an intermediate plot, and further layers can be added with `+`. This makes it natural to build a graphic in stages and reuse R tools—for example, formatting legend labels. The trade-off is that the plot specification also follows the conventions of its host language: a ggplot starts with a plot object and is extended by adding components.
+:::
+
+### The grammar does not write the graphic for us
+
+The grammar tells us what components are available and how they fit together. It does not guarantee a revealing result. In the paper's final discussion, Wickham imagines tools that might offer useful warnings or starting points. His examples still matter:
+
+- **Too many variables:** it is hard to read many encodings in one panel. Faceting can help.
+- **Overplotting:** overlapping points can hide how many observations are present. Transparency, jitter, or summaries may help, depending on the question.
+- **Alphabetical ordering:** alphabetical order may obscure comparisons. An order based on a meaningful quantity can be more revealing.
+- **Polar coordinates:** angle and area are often harder to compare than length, especially near the origin.
+
+These are prompts for judgment, not universal rules. A graphic should be evaluated in the context of its data and purpose.
+
+::: {.callout-tip title="Learning check" collapse="true"}
+In the Minard reconstruction, which layer uses city data? Why does that layer set `inherit.aes = FALSE`?
+
+**Answer:** `geom_text()` uses the city data. It does not have the troop variables `survivors`, `direction`, or `group`, so it should not inherit mappings that refer to those columns.
+:::
+
+::: {#exr-5}
+Use `mpg` to make a plot with points and a smooth line, then facet by `drv`. Write down: (1) the data, (2) the mappings, (3) each layer's geom, (4) the stat used by each layer, (5) the scale guide(s), and (6) the facet variable. Finally, identify one design decision that affects interpretation.
+
+::: {.callout-note collapse="true"}
+**One possible specification:** `ggplot(mpg, aes(displ, hwy)) + geom_point() + geom_smooth(se = FALSE) + facet_wrap(~ drv)`. Points use the identity stat; the smooth layer uses a smoothing stat. The shared x and y scales make panels comparable. A design decision to discuss is whether the smooth is useful with so few points in some panels.
+:::
+:::
+
+### What to take from the paper
+
+The layered grammar makes graphics easier to construct, modify, and reason about because the parts can often be changed independently. It connects named plots that seem unrelated: the histogram is bins plus bars; a pie chart is a stacked bar graphic under polar coordinates; a compound map is several layers over shared scales and coordinates.
+
+The grammar is not all-encompassing. Wickham notes that area-based displays can benefit from specialized subgrammars, that the paper's framework describes static plots rather than user interaction, and that graphics for complex model objects require additional tools. The grammar is a foundation—not a substitute for statistical thinking, graphical perception, or domain knowledge.
+
+### Reading reference
+
+Hadley Wickham (2010), “A Layered Grammar of Graphics,” *Journal of Computational and Graphical Statistics*, 19(1), 3–28. [Paper PDF](https://vita.had.co.nz/papers/layered-grammar.pdf). DOI: [10.1198/jcgs.2009.07098](https://doi.org/10.1198/jcgs.2009.07098).

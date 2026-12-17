@@ -1,0 +1,31 @@
+# Glossary {#sec-glossary}
+
+**Aesthetic**  
+A visual property of a mark, such as x-position, y-position, colour, shape, size, or line width.
+
+**Coordinate system**  
+A rule for mapping positions onto the plotting plane. Cartesian and polar coordinates are examples.
+
+**Facet**  
+A panel in a small-multiples display. Faceting splits data into subsets and lays out a panel for each subset.
+
+**Geom (geometric object)**  
+The kind of mark used to draw a layer, such as a point, line, bar, polygon, or text label.
+
+**Guide**  
+A visual key—usually an axis or legend—that helps the reader interpret a scale.
+
+**Layer**  
+A plot component made from data and mappings, a statistical transformation, a geom, and a position adjustment. A plot can combine multiple layers.
+
+**Mapping**  
+A rule that connects a variable to an aesthetic. For example, `aes(x = height)` maps `height` to horizontal position.
+
+**Position adjustment**  
+A rule for changing mark positions to address overlaps or collisions, such as jittering, stacking, or dodging.
+
+**Scale**  
+A function that translates data values into aesthetic values and typically provides a guide.
+
+**Stat (statistical transformation)**  
+A function that transforms layer data, often by summarizing it or creating new variables. Binning and smoothing are examples.
